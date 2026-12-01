@@ -1,35 +1,60 @@
-from io import BytesIO
+import base64
+import io
+import json
 import warnings
+from pathlib import Path
 
-from flask import Flask, jsonify, render_template, request, send_file
-from PIL import Image, UnidentifiedImageError
-
-app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 32 * 1024 * 1024
+import streamlit as st
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
-@app.route("/")
-def index():
-    return render_template("index.html")
+TEMPLATE_PATH = Path(__file__).parent / "templates" / "index.html"
+MAX_UPLOAD_SIZE_MB = 32
 
 
-@app.post("/convert-tiff")
-def convert_tiff():
-    uploaded = request.files.get("image")
-    if uploaded is None or not uploaded.filename:
-        return jsonify(error="Choose a TIFF image to upload."), 400
+def prepare_image(uploaded_bytes: bytes) -> bytes:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", Image.DecompressionBombWarning)
+        with Image.open(io.BytesIO(uploaded_bytes)) as image:
+            image.seek(0)
+            image.load()
+            normalized = ImageOps.exif_transpose(image).convert("RGBA")
+            output = io.BytesIO()
+            normalized.save(output, format="PNG")
+    return output.getvalue()
 
-    extension = uploaded.filename.rsplit(".", 1)[-1].lower() if "." in uploaded.filename else ""
-    if extension not in {"tif", "tiff"}:
-        return jsonify(error="Only TIFF images can be converted here."), 400
+
+def script_json(value: object) -> str:
+    return (
+        json.dumps(value)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def main() -> None:
+    st.set_page_config(page_title="Chart Digitizer", page_icon="📈", layout="wide")
+    st.title("Chart Digitizer")
+    st.caption(
+        "Upload a colour or greyscale chart image. The digitizing workspace supports "
+        "linear and logarithmic axes, rotated scans, and multiple datasets."
+    )
+
+    uploaded_file = st.file_uploader(
+        "Chart image (PNG, JPG, GIF, or TIFF)",
+        type=["png", "jpg", "jpeg", "gif", "tif", "tiff"],
+        max_upload_size=MAX_UPLOAD_SIZE_MB,
+        help="Images are processed in memory and are not saved to disk.",
+    )
+    if uploaded_file is None:
+        st.info("Upload a chart image to open the digitizing workspace.")
+        return
 
     try:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(uploaded.stream) as image:
-                image.seek(0)
-                converted = BytesIO()
-                image.convert("RGBA").save(converted, format="PNG")
+        png_bytes = prepare_image(uploaded_file.getvalue())
     except (
         UnidentifiedImageError,
         OSError,
@@ -37,16 +62,17 @@ def convert_tiff():
         Image.DecompressionBombWarning,
         ValueError,
     ):
-        return jsonify(error="The selected TIFF file could not be decoded."), 400
+        st.error("The selected file could not be decoded as an image.")
+        return
 
-    converted.seek(0)
-    return send_file(converted, mimetype="image/png")
-
-
-@app.errorhandler(413)
-def request_entity_too_large(_error):
-    return jsonify(error="The image must be smaller than 32 MB."), 413
+    payload = {
+        "dataUrl": "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii"),
+        "fileName": uploaded_file.name,
+    }
+    template = TEMPLATE_PATH.read_text(encoding="utf-8")
+    template = template.replace("__STREAMLIT_IMAGE_JSON__", script_json(payload), 1)
+    st.iframe(template, alt="Chart digitizing workspace")
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    main()

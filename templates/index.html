@@ -39,6 +39,10 @@
       margin-bottom: 24px;
     }
 
+    .page-header, .sub {
+      display: none;
+    }
+
     .brand {
       display: flex;
       align-items: center;
@@ -154,40 +158,6 @@
     input[type="number"]:focus, input[type="text"]:focus, select:focus, button:focus-visible {
       outline: 3px solid rgba(49, 94, 232, 0.22);
       outline-offset: 2px;
-    }
-
-    .upload-control {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-height: 40px;
-    }
-
-    .upload-control input {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-      clip-path: inset(50%);
-    }
-
-    .upload-control input:focus-visible + label {
-      outline: 3px solid rgba(49, 94, 232, 0.22);
-      outline-offset: 2px;
-    }
-
-    .upload-control label {
-      display: inline-flex;
-      align-items: center;
-      min-height: 38px;
-      padding: 8px 11px;
-      border-radius: 9px;
-      background: #edf1f8;
-      color: var(--ink);
-      cursor: pointer;
-      font-size: 0.84rem;
     }
 
     .zoom-controls {
@@ -507,11 +477,7 @@
       <div class="toolbar">
         <div class="field upload-field">
           <span class="section-label">Chart image</span>
-          <div class="upload-control">
-            <input id="imageUpload" type="file" accept=".png,.jpg,.jpeg,.gif,.tif,.tiff,image/png,image/jpeg,image/gif,image/tiff" />
-            <label for="imageUpload">Choose image</label>
-            <span id="fileName" class="file-name">No image selected</span>
-          </div>
+          <span id="fileName" class="file-name">Upload an image above</span>
         </div>
 
         <div class="field">
@@ -631,7 +597,6 @@ x,y
   <script>
     const canvas = document.getElementById('chartCanvas');
     const ctx = canvas.getContext('2d');
-    const uploadInput = document.getElementById('imageUpload');
     const statusEl = document.getElementById('status');
     const pointList = document.getElementById('pointList');
     const csvPreview = document.getElementById('csvPreview');
@@ -649,6 +614,7 @@ x,y
     const zoomInBtn = document.getElementById('zoomInBtn');
     const resetZoomBtn = document.getElementById('resetZoomBtn');
     const zoomLevel = document.getElementById('zoomLevel');
+    window.streamlitImage = __STREAMLIT_IMAGE_JSON__;
     const state = {
       image: null,
       calibration: null,
@@ -1169,49 +1135,9 @@ x,y
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
 
-    function readAsDataUrl(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('The selected image could not be read.'));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    uploadInput.addEventListener('change', async (event) => {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const extension = file.name.split('.').pop().toLowerCase();
-      if (!['png', 'jpg', 'jpeg', 'gif', 'tif', 'tiff'].includes(extension)) {
-        updateStatus('Choose a PNG, JPG, GIF, or TIFF image.');
-        uploadInput.value = '';
-        return;
-      }
-
-      uploadInput.disabled = true;
-      try {
-        let imageData;
-        if (extension === 'tif' || extension === 'tiff') {
-          const formData = new FormData();
-          formData.append('image', file);
-          const response = await fetch('/convert-tiff', { method: 'POST', body: formData });
-          if (!response.ok) {
-            const result = await response.json();
-            throw new Error(result.error || 'The TIFF image could not be converted.');
-          }
-          imageData = await readAsDataUrl(await response.blob());
-        } else {
-          imageData = await readAsDataUrl(file);
-        }
-
-        const img = new Image();
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = () => reject(new Error('The selected file could not be decoded as an image.'));
-          img.src = imageData;
-        });
-
+    function loadUploadedImage(upload) {
+      const img = new Image();
+      img.onload = () => {
         state.image = img;
         resetDatasets();
         state.calibration = null;
@@ -1222,18 +1148,15 @@ x,y
         state.panX = 0;
         state.panY = 0;
         digitizeBtn.disabled = true;
-        fileName.textContent = file.name;
+        fileName.textContent = upload.fileName;
         updateZoomControls();
         draw();
         renderPoints();
         updateStatus('Image loaded. Enter axis values, click Set axes, then click the axes intersection, an X-axis point, and a Y-axis point.');
-      } catch (error) {
-        updateStatus(error instanceof Error ? error.message : 'The selected image could not be loaded.');
-      } finally {
-        uploadInput.disabled = false;
-        uploadInput.value = '';
-      }
-    });
+      };
+      img.onerror = () => updateStatus('The selected image could not be loaded in the workspace.');
+      img.src = upload.dataUrl;
+    }
 
     datasetSelect.addEventListener('change', () => {
       state.activeDatasetId = Number(datasetSelect.value);
@@ -1465,6 +1388,7 @@ x,y
 
     window.addEventListener('resize', drawPlot);
     setup();
+    loadUploadedImage(window.streamlitImage);
   </script>
 </body>
 </html>
