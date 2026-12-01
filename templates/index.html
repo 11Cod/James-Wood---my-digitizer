@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chart Digitizer</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #e4e9f1;
+      --accent: #315ee8;
+      --accent-soft: #eef2ff;
+      --success: #16865b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    .wrap {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 40px 28px 56px;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      color: #fff;
+      background: linear-gradient(145deg, #5179f5, #3153d5);
+      box-shadow: 0 8px 18px rgba(49, 94, 232, 0.22);
+    }
+
+    .brand-mark svg {
+      width: 25px;
+      height: 25px;
+    }
+
+    .eyebrow {
+      margin: 0 0 4px;
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 750;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .page-header h1 {
+      margin: 0;
+      font-size: clamp(1.45rem, 3vw, 1.8rem);
+      letter-spacing: -0.035em;
+    }
+
+    .workspace-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 13px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .workspace-label::before {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #25a56f;
+      content: "";
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+      box-shadow: 0 8px 28px rgba(25, 42, 70, 0.045);
+    }
+
+    .sub {
+      color: var(--muted);
+      margin: 0 0 22px;
+      font-size: 0.94rem;
+      line-height: 1.55;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: end;
+      padding: 18px;
+      margin-bottom: 20px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #f8faff;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 105px;
+    }
+
+    .upload-field {
+      min-width: 235px;
+    }
+
+    label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      font-weight: 650;
+    }
+
+    input[type="number"], input[type="text"], select {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      padding: 10px 11px;
+      font: inherit;
+      font-size: 0.9rem;
+      background: #fff;
+    }
+
+    input[type="number"]:focus, input[type="text"]:focus, select:focus, button:focus-visible {
+      outline: 3px solid rgba(49, 94, 232, 0.22);
+      outline-offset: 2px;
+    }
+
+    .upload-control {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 40px;
+    }
+
+    .upload-control input {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    .upload-control input:focus-visible + label {
+      outline: 3px solid rgba(49, 94, 232, 0.22);
+      outline-offset: 2px;
+    }
+
+    .upload-control label {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: #edf1f8;
+      color: var(--ink);
+      cursor: pointer;
+      font-size: 0.84rem;
+    }
+
+    .zoom-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 40px;
+    }
+
+    .zoom-controls button {
+      min-width: 38px;
+      padding: 8px 10px;
+    }
+
+    .zoom-controls output {
+      min-width: 48px;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .zoom-help {
+      color: var(--muted);
+      font-size: 0.75rem;
+    }
+
+    .file-name {
+      overflow: hidden;
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    button {
+      border: none;
+      border-radius: 9px;
+      padding: 10px 14px;
+      font: inherit;
+      font-size: 0.86rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: white;
+      box-shadow: 0 4px 10px rgba(49, 94, 232, 0.16);
+    }
+
+    .secondary {
+      background: #edf1f8;
+      color: var(--ink);
+    }
+
+    .danger {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    button:not(:disabled):hover {
+      transform: translateY(-1px);
+      box-shadow: 0 5px 12px rgba(25, 42, 70, 0.12);
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .canvas-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 2fr) minmax(270px, 0.8fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .canvas-box {
+      background: #f8faff;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      min-height: 460px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 460px;
+      background: white;
+      cursor: crosshair;
+    }
+
+    #chartCanvas.is-panning {
+      cursor: grabbing;
+    }
+
+    #chartCanvas.is-zoomed {
+      touch-action: none;
+    }
+
+    .sidebar {
+      background: #f8faff;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      padding: 16px;
+    }
+
+    .dataset-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+      margin: 15px 0;
+    }
+
+    .dataset-controls .field {
+      min-width: 0;
+    }
+
+    .dataset-actions {
+      display: flex;
+      gap: 8px;
+      grid-column: 1 / -1;
+    }
+
+    .dataset-actions button {
+      flex: 1;
+      padding: 8px;
+      font-size: 0.78rem;
+    }
+
+    .sidebar h2, .graph-heading h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: -0.015em;
+    }
+
+    .status {
+      background: var(--accent-soft);
+      border: 1px solid #dfe6ff;
+      color: #34446f;
+      border-radius: 9px;
+      padding: 11px 12px;
+      margin: 13px 0 17px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+    }
+
+    .section-label {
+      color: var(--muted);
+      font-size: 0.76rem;
+      font-weight: 650;
+    }
+
+    .point-list {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+      max-height: 230px;
+      overflow: auto;
+    }
+
+    .point-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 4px;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .csv-preview {
+      max-height: 130px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding: 11px;
+      margin: 8px 0 10px;
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      background: #fff;
+      color: #46516a;
+      font-size: 0.77rem;
+      line-height: 1.55;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sidebar #downloadCsvBtn {
+      width: 100%;
+    }
+
+    .graph-panel {
+      margin-top: 18px;
+    }
+
+    .graph-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 4px;
+    }
+
+    .graph-heading p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 0.84rem;
+    }
+
+    .point-count {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #f8faff;
+      color: #46516a;
+      font-size: 0.78rem;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .plot-wrap {
+      height: 340px;
+      margin-top: 16px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    #plotCanvas {
+      width: 100%;
+      height: 100%;
+      background: #fff;
+      cursor: default;
+    }
+
+    .graph-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 0.78rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .legend-mark {
+      width: 10px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    @media (max-width: 860px) {
+      .wrap { padding: 28px 18px 40px; }
+      .panel { padding: 18px; }
+      .toolbar { align-items: stretch; }
+      .field { flex: 1 1 145px; }
+      .toolbar button { flex: 1 1 auto; }
+      .canvas-wrap { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 860px) {
+      .canvas-box, canvas { min-height: 0; height: min(460px, 62vw); }
+      .plot-wrap { height: 300px; }
+    }
+
+    @media (max-width: 520px) {
+      .wrap { padding: 22px 12px 32px; }
+      .page-header { align-items: flex-start; }
+      .workspace-label { padding: 8px 10px; font-size: 0.74rem; }
+      .brand { gap: 10px; }
+      .brand-mark { width: 42px; height: 42px; border-radius: 13px; }
+      .panel { padding: 14px; border-radius: 15px; }
+      .toolbar { padding: 12px; gap: 11px; }
+      .field { flex-basis: 100%; }
+      .plot-wrap { height: 260px; }
+      .graph-heading { align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="page-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M4 19.5h16M5.5 17V5.5M7.5 15l4-4 3 2 4.5-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="7.5" cy="15" r="1" fill="currentColor"/><circle cx="11.5" cy="11" r="1" fill="currentColor"/><circle cx="14.5" cy="13" r="1" fill="currentColor"/><circle cx="19" cy="7" r="1" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <div class="eyebrow">Data workspace</div>
+          <h1>Chart Digitizer</h1>
+        </div>
+      </div>
+      <div class="workspace-label">No files are stored</div>
+    </header>
+
+    <div class="panel">
+      <div class="sub">Upload a colour or greyscale chart (PNG, JPG, GIF, or TIFF), calibrate linear or logarithmic axes, then digitize one or more named datasets. Three-point calibration follows rotated or skewed chart axes; logarithmic calibration values must be positive.</div>
+
+      <div class="toolbar">
+        <div class="field upload-field">
+          <span class="section-label">Chart image</span>
+          <div class="upload-control">
+            <input id="imageUpload" type="file" accept=".png,.jpg,.jpeg,.gif,.tif,.tiff,image/png,image/jpeg,image/gif,image/tiff" />
+            <label for="imageUpload">Choose image</label>
+            <span id="fileName" class="file-name">No image selected</span>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="section-label">Zoom image</span>
+          <div class="zoom-controls">
+            <button id="zoomOutBtn" class="secondary" type="button" aria-label="Zoom out" disabled>-</button>
+            <output id="zoomLevel" aria-live="polite">100%</output>
+            <button id="zoomInBtn" class="secondary" type="button" aria-label="Zoom in" disabled>+</button>
+            <button id="resetZoomBtn" class="secondary" type="button" disabled>Reset</button>
+          </div>
+          <span class="zoom-help">Scroll to zoom; drag to pan.</span>
+        </div>
+
+        <div class="field">
+          <label for="xAxisLabel">X-axis label</label>
+          <input id="xAxisLabel" type="text" value="X" />
+        </div>
+
+        <div class="field">
+          <label for="yAxisLabel">Y-axis label</label>
+          <input id="yAxisLabel" type="text" value="Y" />
+        </div>
+
+        <div class="field">
+          <label for="xAxisScale">X-axis scale</label>
+          <select id="xAxisScale">
+            <option value="linear">Linear</option>
+            <option value="log">Logarithmic</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="yAxisScale">Y-axis scale</label>
+          <select id="yAxisScale">
+            <option value="linear">Linear</option>
+            <option value="log">Logarithmic</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="originXValue">X value at axis intersection</label>
+          <input id="originXValue" type="number" value="0" step="any" />
+        </div>
+
+        <div class="field">
+          <label for="originYValue">Y value at axis intersection</label>
+          <input id="originYValue" type="number" value="0" step="any" />
+        </div>
+
+        <div class="field">
+          <label for="xAxisValue">X value at X-axis click</label>
+          <input id="xAxisValue" type="number" value="10" step="any" />
+        </div>
+
+        <div class="field">
+          <label for="yAxisValue">Y value at Y-axis click</label>
+          <input id="yAxisValue" type="number" value="10" step="any" />
+        </div>
+
+        <button id="calibrateBtn" class="secondary" type="button">Set axes (3 clicks)</button>
+        <button id="digitizeBtn" class="primary" type="button" disabled>Digitize points</button>
+        <button id="undoPointBtn" class="secondary" type="button" disabled>Undo last point</button>
+        <button id="clearBtn" class="danger" type="button">Clear dataset points</button>
+      </div>
+
+      <div class="canvas-wrap">
+        <div class="canvas-box">
+          <canvas id="chartCanvas" width="900" height="500"></canvas>
+        </div>
+
+        <aside class="sidebar">
+          <h2>Captured data</h2>
+          <div id="status" class="status" role="status" aria-live="polite">Upload an image, enter axis values, then click the axes intersection, an X-axis point, and a Y-axis point.</div>
+
+          <div class="dataset-controls">
+            <div class="field">
+              <label for="datasetSelect">Active dataset</label>
+              <select id="datasetSelect"></select>
+            </div>
+            <div class="field">
+              <label for="datasetName">Dataset name</label>
+              <input id="datasetName" type="text" value="Dataset 1" />
+            </div>
+            <div class="dataset-actions">
+              <button id="addDatasetBtn" class="secondary" type="button">Add dataset</button>
+              <button id="removeDatasetBtn" class="danger" type="button" disabled>Delete dataset</button>
+            </div>
+          </div>
+
+          <div id="datasetPointsLabel" class="section-label">Dataset 1 points</div>
+          <div class="section-label">CSV preview (active dataset)</div>
+          <pre id="csvPreview" class="csv-preview">"Dataset: Dataset 1"
+x,y
+</pre>
+          <button id="downloadCsvBtn" class="secondary" type="button" disabled>Download active dataset CSV</button>
+
+          <ul id="pointList" class="point-list"></ul>
+        </aside>
+      </div>
+    </div>
+
+    <section class="panel graph-panel" aria-labelledby="graphTitle">
+      <div class="graph-heading">
+        <div>
+          <h2 id="graphTitle">Graph preview</h2>
+          <p>Live view of your digitized coordinates.</p>
+        </div>
+        <div id="pointCount" class="point-count" aria-live="polite">0 points</div>
+      </div>
+      <div class="plot-wrap">
+        <canvas id="plotCanvas" role="img" aria-label="Graph preview. Add digitized points to see the plot."></canvas>
+      </div>
+      <div id="graphLegend" class="graph-legend" aria-label="Dataset legend"></div>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('chartCanvas');
+    const ctx = canvas.getContext('2d');
+    const uploadInput = document.getElementById('imageUpload');
+    const statusEl = document.getElementById('status');
+    const pointList = document.getElementById('pointList');
+    const csvPreview = document.getElementById('csvPreview');
+    const digitizeBtn = document.getElementById('digitizeBtn');
+    const downloadCsvBtn = document.getElementById('downloadCsvBtn');
+    const plotCanvas = document.getElementById('plotCanvas');
+    const plotCtx = plotCanvas.getContext('2d');
+    const pointCount = document.getElementById('pointCount');
+    const datasetSelect = document.getElementById('datasetSelect');
+    const datasetNameInput = document.getElementById('datasetName');
+    const datasetPointsLabel = document.getElementById('datasetPointsLabel');
+    const graphLegend = document.getElementById('graphLegend');
+    const fileName = document.getElementById('fileName');
+    const zoomOutBtn = document.getElementById('zoomOutBtn');
+    const zoomInBtn = document.getElementById('zoomInBtn');
+    const resetZoomBtn = document.getElementById('resetZoomBtn');
+    const zoomLevel = document.getElementById('zoomLevel');
+    const state = {
+      image: null,
+      calibration: null,
+      calibrationClicks: [],
+      calibrationValues: null,
+      datasets: [{ id: 1, name: 'Dataset 1', color: datasetColor(1), points: [] }],
+      activeDatasetId: 1,
+      nextDatasetId: 2,
+      mode: 'calibrate',
+      zoom: 1,
+      panX: 0,
+      panY: 0,
+    };
+    const panGesture = {
+      active: false,
+      moved: false,
+      suppressClick: false,
+      start: null,
+      initialX: 0,
+      initialY: 0,
+    };
+
+    function datasetColor(id) {
+      const hue = (id * 137.508) % 360;
+      return `hsl(${hue}, 68%, 42%)`;
+    }
+
+    function activeDataset() {
+      return state.datasets.find((dataset) => dataset.id === state.activeDatasetId);
+    }
+
+    function allPoints() {
+      return state.datasets.flatMap((dataset) => dataset.points);
+    }
+
+    function resetDatasets() {
+      state.datasets = [{ id: 1, name: 'Dataset 1', color: datasetColor(1), points: [] }];
+      state.activeDatasetId = 1;
+      state.nextDatasetId = 2;
+      renderDatasetControls();
+    }
+
+    function updateStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function imageRect() {
+      if (!state.image) return null;
+
+      const scale = Math.min(canvas.width / state.image.width, canvas.height / state.image.height) * state.zoom;
+      const width = state.image.width * scale;
+      const height = state.image.height * scale;
+      return {
+        x: (canvas.width - width) / 2 + state.panX,
+        y: (canvas.height - height) / 2 + state.panY,
+        width,
+        height,
+      };
+    }
+
+    function imageToCanvasPoint(point) {
+      const bounds = imageRect();
+      return {
+        x: bounds.x + (point.x / state.image.width) * bounds.width,
+        y: bounds.y + (point.y / state.image.height) * bounds.height,
+      };
+    }
+
+    function canvasToImagePoint(point) {
+      const bounds = imageRect();
+      return {
+        x: ((point.x - bounds.x) / bounds.width) * state.image.width,
+        y: ((point.y - bounds.y) / bounds.height) * state.image.height,
+      };
+    }
+
+    function canvasPoint(event) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: ((event.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((event.clientY - rect.top) / rect.height) * canvas.height,
+      };
+    }
+
+    function isInsideImage(point) {
+      const bounds = imageRect();
+      return bounds &&
+        point.x >= bounds.x && point.x <= bounds.x + bounds.width &&
+        point.y >= bounds.y && point.y <= bounds.y + bounds.height;
+    }
+
+    function updateZoomControls() {
+      zoomLevel.textContent = `${Math.round(state.zoom * 100)}%`;
+      zoomOutBtn.disabled = !state.image || state.zoom <= 1;
+      zoomInBtn.disabled = !state.image || state.zoom >= 8;
+      resetZoomBtn.disabled = !state.image || state.zoom === 1;
+      canvas.classList.toggle('is-zoomed', state.zoom > 1);
+    }
+
+    function clampPan() {
+      if (!state.image) return;
+      const scale = Math.min(canvas.width / state.image.width, canvas.height / state.image.height) * state.zoom;
+      const width = state.image.width * scale;
+      const height = state.image.height * scale;
+      const maxPanX = Math.max(0, (width - canvas.width) / 2);
+      const maxPanY = Math.max(0, (height - canvas.height) / 2);
+      state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
+      state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
+    }
+
+    function setZoom(requestedZoom, anchor = { x: canvas.width / 2, y: canvas.height / 2 }) {
+      if (!state.image) return;
+      const nextZoom = Math.max(1, Math.min(8, requestedZoom));
+      if (nextZoom === state.zoom) return;
+
+      const imagePoint = canvasToImagePoint(anchor);
+      state.zoom = nextZoom;
+      const scale = Math.min(canvas.width / state.image.width, canvas.height / state.image.height) * state.zoom;
+      const width = state.image.width * scale;
+      const height = state.image.height * scale;
+      state.panX = anchor.x - (canvas.width - width) / 2 - imagePoint.x * scale;
+      state.panY = anchor.y - (canvas.height - height) / 2 - imagePoint.y * scale;
+      if (state.zoom === 1) {
+        state.panX = 0;
+        state.panY = 0;
+      }
+      clampPan();
+      updateZoomControls();
+      draw();
+    }
+
+    zoomInBtn.addEventListener('click', () => setZoom(state.zoom * 1.5));
+    zoomOutBtn.addEventListener('click', () => setZoom(state.zoom / 1.5));
+    resetZoomBtn.addEventListener('click', () => setZoom(1));
+    canvas.addEventListener('wheel', (event) => {
+      if (!state.image) return;
+      event.preventDefault();
+      const anchor = canvasPoint(event);
+      setZoom(state.zoom * (event.deltaY < 0 ? 1.2 : 1 / 1.2), anchor);
+    }, { passive: false });
+
+    canvas.addEventListener('pointerdown', (event) => {
+      if (!state.image || state.zoom <= 1 || event.button !== 0) return;
+      panGesture.active = true;
+      panGesture.moved = false;
+      panGesture.suppressClick = false;
+      panGesture.start = canvasPoint(event);
+      panGesture.initialX = state.panX;
+      panGesture.initialY = state.panY;
+      canvas.setPointerCapture(event.pointerId);
+    });
+
+    canvas.addEventListener('pointermove', (event) => {
+      if (!panGesture.active) return;
+      const point = canvasPoint(event);
+      const deltaX = point.x - panGesture.start.x;
+      const deltaY = point.y - panGesture.start.y;
+      if (Math.hypot(deltaX, deltaY) > 2) panGesture.moved = true;
+      if (!panGesture.moved) return;
+      state.panX = panGesture.initialX + deltaX;
+      state.panY = panGesture.initialY + deltaY;
+      clampPan();
+      canvas.classList.add('is-panning');
+      draw();
+    });
+
+    function finishPan(event) {
+      if (!panGesture.active) return;
+      panGesture.active = false;
+      panGesture.suppressClick = panGesture.moved;
+      canvas.classList.remove('is-panning');
+      if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    }
+
+    canvas.addEventListener('pointerup', finishPan);
+    canvas.addEventListener('pointercancel', finishPan);
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (state.image) {
+        const bounds = imageRect();
+        ctx.drawImage(state.image, bounds.x, bounds.y, bounds.width, bounds.height);
+      }
+
+      const markers = state.calibration
+        ? [state.calibration.origin, state.calibration.xAxis, state.calibration.yAxis]
+        : state.calibrationClicks;
+      const displayMarkers = markers.map(imageToCanvasPoint);
+      const markerLabels = ['O', 'X', 'Y'];
+      if (displayMarkers.length > 1) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#16a34a';
+        ctx.lineWidth = 2;
+        ctx.moveTo(displayMarkers[0].x, displayMarkers[0].y);
+        ctx.lineTo(displayMarkers[1].x, displayMarkers[1].y);
+        if (displayMarkers[2]) {
+          ctx.moveTo(displayMarkers[0].x, displayMarkers[0].y);
+          ctx.lineTo(displayMarkers[2].x, displayMarkers[2].y);
+        }
+        ctx.stroke();
+      }
+      displayMarkers.forEach((point, index) => {
+        if (!point) return;
+        ctx.beginPath();
+        ctx.fillStyle = '#16a34a';
+        ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+        ctx.fillStyle = '#166534';
+        ctx.font = 'bold 14px Arial, sans-serif';
+        ctx.fillText(markerLabels[index], point.x + 8, point.y - 8);
+      });
+
+      state.datasets.forEach((dataset) => {
+        dataset.points.forEach((point) => {
+          const displayPoint = imageToCanvasPoint(point);
+          ctx.beginPath();
+          ctx.fillStyle = dataset.color;
+          ctx.arc(displayPoint.x, displayPoint.y, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+        });
+      });
+    }
+
+    function formatCoordinate(value) {
+      return Number(value.toPrecision(8)).toString();
+    }
+
+    function csvCell(value) {
+      return `"${String(value).replaceAll('"', '""')}"`;
+    }
+
+    function calibratedAxisValue(origin, reference, fraction, scale) {
+      if (scale === 'log') {
+        return 10 ** (Math.log10(origin) + fraction * (Math.log10(reference) - Math.log10(origin)));
+      }
+      return origin + fraction * (reference - origin);
+    }
+
+    function pointToChartValue(x, y) {
+      const calibration = state.calibration;
+      const offsetX = x - calibration.origin.x;
+      const offsetY = y - calibration.origin.y;
+      const xVectorX = calibration.xAxis.x - calibration.origin.x;
+      const xVectorY = calibration.xAxis.y - calibration.origin.y;
+      const yVectorX = calibration.yAxis.x - calibration.origin.x;
+      const yVectorY = calibration.yAxis.y - calibration.origin.y;
+      const determinant = xVectorX * yVectorY - yVectorX * xVectorY;
+      const xFraction = (offsetX * yVectorY - yVectorX * offsetY) / determinant;
+      const yFraction = (xVectorX * offsetY - offsetX * xVectorY) / determinant;
+
+      return {
+        x: calibratedAxisValue(calibration.originX, calibration.xAxisValue, xFraction, calibration.xScale),
+        y: calibratedAxisValue(calibration.originY, calibration.yAxisValue, yFraction, calibration.yScale),
+      };
+    }
+
+    function renderPoints() {
+      const dataset = activeDataset();
+      pointList.innerHTML = '';
+
+      dataset.points.forEach((point, index) => {
+        const li = document.createElement('li');
+        const label = document.createElement('span');
+        label.textContent = `#${index + 1}`;
+        const values = document.createElement('strong');
+        values.textContent = `${formatCoordinate(point.chartX)}, ${formatCoordinate(point.chartY)}`;
+        li.append(label, values);
+        pointList.appendChild(li);
+      });
+
+      const xLabel = document.getElementById('xAxisLabel').value.trim() || 'X';
+      const yLabel = document.getElementById('yAxisLabel').value.trim() || 'Y';
+      const csv = [
+        csvCell(`Dataset: ${dataset.name}`),
+        `${csvCell(xLabel)},${csvCell(yLabel)}`,
+        ...dataset.points.map((point) =>
+          `${formatCoordinate(point.chartX)},${formatCoordinate(point.chartY)}`,
+        ),
+      ].join('\n');
+      csvPreview.textContent = csv;
+      const totalPoints = allPoints().length;
+      downloadCsvBtn.disabled = dataset.points.length === 0;
+      document.getElementById('undoPointBtn').disabled = dataset.points.length === 0;
+      pointCount.textContent = `${totalPoints} ${totalPoints === 1 ? 'point' : 'points'} across ${state.datasets.length} ${state.datasets.length === 1 ? 'dataset' : 'datasets'}`;
+      datasetPointsLabel.textContent = `${dataset.name} points`;
+      renderDatasetControls();
+      graphLegend.replaceChildren();
+      state.datasets.forEach((item) => {
+        const entry = document.createElement('span');
+        entry.className = 'legend-item';
+        const mark = document.createElement('span');
+        mark.className = 'legend-mark';
+        mark.style.backgroundColor = item.color;
+        mark.setAttribute('aria-hidden', 'true');
+        const name = document.createElement('span');
+        name.textContent = item.name;
+        entry.append(mark, name);
+        graphLegend.appendChild(entry);
+      });
+      drawPlot();
+    }
+
+    function renderDatasetControls() {
+      const selectedId = state.activeDatasetId;
+      datasetSelect.replaceChildren();
+      state.datasets.forEach((dataset) => {
+        const option = document.createElement('option');
+        option.value = String(dataset.id);
+        option.textContent = dataset.name;
+        datasetSelect.appendChild(option);
+      });
+      datasetSelect.value = String(selectedId);
+      datasetNameInput.value = activeDataset().name;
+      document.getElementById('removeDatasetBtn').disabled = state.datasets.length <= 1;
+    }
+
+    function niceStep(range) {
+      const roughStep = range / 5;
+      const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+      const fraction = roughStep / magnitude;
+      const niceFraction = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
+      return niceFraction * magnitude;
+    }
+
+    function plotAxisRange(values, scale) {
+      if (scale === 'log') {
+        const transformed = values.map((value) => Math.log10(value));
+        let minimum = Math.min(...transformed);
+        let maximum = Math.max(...transformed);
+        if (minimum === maximum) {
+          minimum -= 0.5;
+          maximum += 0.5;
+        } else {
+          const padding = (maximum - minimum) * 0.06;
+          minimum -= padding;
+          maximum += padding;
+        }
+
+        const ticks = [];
+        for (let exponent = Math.floor(minimum); exponent <= Math.ceil(maximum); exponent += 1) {
+          [1, 2, 5].forEach((multiple) => {
+            const position = exponent + Math.log10(multiple);
+            const value = multiple * (10 ** exponent);
+            if (position >= minimum && position <= maximum && Number.isFinite(value) && value > 0) {
+              ticks.push({ value, position });
+            }
+          });
+        }
+        return { minimum, maximum, ticks, toPosition: Math.log10 };
+      }
+
+      let minimum = Math.min(...values);
+      let maximum = Math.max(...values);
+      if (minimum === maximum) {
+        const padding = Math.max(Math.abs(minimum) * 0.1, 1);
+        minimum -= padding;
+        maximum += padding;
+      } else {
+        const padding = (maximum - minimum) * 0.06;
+        minimum -= padding;
+        maximum += padding;
+      }
+
+      const step = niceStep(maximum - minimum);
+      minimum = Math.floor(minimum / step) * step;
+      maximum = Math.ceil(maximum / step) * step;
+      const ticks = [];
+      for (let index = 0; index <= 100; index += 1) {
+        const value = minimum + index * step;
+        if (value > maximum + step * 0.001) break;
+        ticks.push({ value, position: value });
+      }
+      return { minimum, maximum, step, ticks, toPosition: (value) => value };
+    }
+
+    function formatTick(value, step, scale) {
+      if (scale === 'log') return formatCoordinate(value);
+      if (step < 0.00000001 || step >= 1000000000) {
+        return Number(value.toPrecision(5)).toString();
+      }
+      const decimals = Math.max(0, Math.min(8, -Math.floor(Math.log10(step))));
+      return Number(value.toFixed(decimals)).toString();
+    }
+
+    function drawPlot() {
+      const rect = plotCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+
+      const pixelRatio = window.devicePixelRatio || 1;
+      plotCanvas.width = Math.round(rect.width * pixelRatio);
+      plotCanvas.height = Math.round(rect.height * pixelRatio);
+      plotCtx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+      plotCtx.clearRect(0, 0, rect.width, rect.height);
+      plotCtx.fillStyle = '#ffffff';
+      plotCtx.fillRect(0, 0, rect.width, rect.height);
+
+      const points = allPoints();
+      if (points.length === 0) {
+        plotCtx.fillStyle = '#8791a5';
+        plotCtx.font = '14px system-ui, sans-serif';
+        plotCtx.textAlign = 'center';
+        plotCtx.textBaseline = 'middle';
+        plotCtx.fillText('Your graph will appear here as you add points.', rect.width / 2, rect.height / 2);
+        plotCanvas.setAttribute('aria-label', 'Graph preview is empty. Add digitized points to see the plot.');
+        return;
+      }
+
+      const padding = { top: 20, right: 24, bottom: 42, left: 62 };
+      const plotWidth = rect.width - padding.left - padding.right;
+      const plotHeight = rect.height - padding.top - padding.bottom;
+      if (plotWidth <= 0 || plotHeight <= 0) return;
+
+      const xScale = document.getElementById('xAxisScale').value;
+      const yScale = document.getElementById('yAxisScale').value;
+      const xRange = plotAxisRange(points.map((point) => point.chartX), xScale);
+      const yRange = plotAxisRange(points.map((point) => point.chartY), yScale);
+      const xToPixel = (value) => padding.left + ((xRange.toPosition(value) - xRange.minimum) / (xRange.maximum - xRange.minimum)) * plotWidth;
+      const yToPixel = (value) => padding.top + plotHeight - ((yRange.toPosition(value) - yRange.minimum) / (yRange.maximum - yRange.minimum)) * plotHeight;
+
+      plotCtx.font = '11px system-ui, sans-serif';
+      plotCtx.lineWidth = 1;
+      plotCtx.textBaseline = 'middle';
+      yRange.ticks.forEach((tick) => {
+        const y = yToPixel(tick.value);
+        plotCtx.beginPath();
+        plotCtx.strokeStyle = '#edf0f5';
+        plotCtx.moveTo(padding.left, y);
+        plotCtx.lineTo(rect.width - padding.right, y);
+        plotCtx.stroke();
+        plotCtx.fillStyle = '#7b8496';
+        plotCtx.textAlign = 'right';
+        plotCtx.fillText(formatTick(tick.value, yRange.step, yScale), padding.left - 10, y);
+      });
+
+      xRange.ticks.forEach((tick) => {
+        const x = xToPixel(tick.value);
+        plotCtx.beginPath();
+        plotCtx.strokeStyle = '#f1f3f7';
+        plotCtx.moveTo(x, padding.top);
+        plotCtx.lineTo(x, padding.top + plotHeight);
+        plotCtx.stroke();
+        plotCtx.fillStyle = '#7b8496';
+        plotCtx.textAlign = 'center';
+        plotCtx.textBaseline = 'top';
+        plotCtx.fillText(formatTick(tick.value, xRange.step, xScale), x, padding.top + plotHeight + 10);
+      });
+
+      plotCtx.beginPath();
+      plotCtx.strokeStyle = '#b7c0d0';
+      plotCtx.lineWidth = 1.2;
+      plotCtx.moveTo(padding.left, padding.top + plotHeight);
+      plotCtx.lineTo(rect.width - padding.right, padding.top + plotHeight);
+      plotCtx.moveTo(padding.left, padding.top);
+      plotCtx.lineTo(padding.left, padding.top + plotHeight);
+      plotCtx.stroke();
+
+      state.datasets.forEach((dataset) => {
+        if (dataset.points.length === 0) return;
+        plotCtx.beginPath();
+        plotCtx.strokeStyle = dataset.color;
+        plotCtx.lineWidth = 2.5;
+        plotCtx.lineJoin = 'round';
+        plotCtx.lineCap = 'round';
+        dataset.points.forEach((point, index) => {
+          const x = xToPixel(point.chartX);
+          const y = yToPixel(point.chartY);
+          if (index === 0) plotCtx.moveTo(x, y);
+          else plotCtx.lineTo(x, y);
+        });
+        plotCtx.stroke();
+
+        dataset.points.forEach((point) => {
+          const x = xToPixel(point.chartX);
+          const y = yToPixel(point.chartY);
+          plotCtx.beginPath();
+          plotCtx.arc(x, y, 4, 0, Math.PI * 2);
+          plotCtx.fillStyle = '#fff';
+          plotCtx.fill();
+          plotCtx.lineWidth = 2;
+          plotCtx.strokeStyle = dataset.color;
+          plotCtx.stroke();
+        });
+      });
+
+      plotCtx.fillStyle = '#566176';
+      plotCtx.font = '12px system-ui, sans-serif';
+      plotCtx.textAlign = 'center';
+      plotCtx.textBaseline = 'alphabetic';
+      const xLabel = document.getElementById('xAxisLabel').value.trim() || 'X';
+      const yLabel = document.getElementById('yAxisLabel').value.trim() || 'Y';
+      plotCtx.fillText(`${xLabel}${xScale === 'log' ? ' (log)' : ''}`, padding.left + plotWidth / 2, rect.height - 7);
+      plotCtx.save();
+      plotCtx.translate(15, padding.top + plotHeight / 2);
+      plotCtx.rotate(-Math.PI / 2);
+      plotCtx.fillText(`${yLabel}${yScale === 'log' ? ' (log)' : ''}`, 0, 0);
+      plotCtx.restore();
+      plotCanvas.setAttribute('aria-label', `Graph of ${points.length} digitized ${points.length === 1 ? 'point' : 'points'} across ${state.datasets.length} datasets.`);
+    }
+
+    downloadCsvBtn.addEventListener('click', () => {
+      if (activeDataset().points.length === 0) return;
+
+      const csv = csvPreview.textContent;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const datasetFileName = activeDataset().name.trim().replace(/[^a-z0-9_-]+/gi, '_').replace(/^_+|_+$/g, '') || 'dataset';
+      link.download = `${datasetFileName}.csv`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    function readAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('The selected image could not be read.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    uploadInput.addEventListener('change', async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const extension = file.name.split('.').pop().toLowerCase();
+      if (!['png', 'jpg', 'jpeg', 'gif', 'tif', 'tiff'].includes(extension)) {
+        updateStatus('Choose a PNG, JPG, GIF, or TIFF image.');
+        uploadInput.value = '';
+        return;
+      }
+
+      uploadInput.disabled = true;
+      try {
+        let imageData;
+        if (extension === 'tif' || extension === 'tiff') {
+          const formData = new FormData();
+          formData.append('image', file);
+          const response = await fetch('/convert-tiff', { method: 'POST', body: formData });
+          if (!response.ok) {
+            const result = await response.json();
+            throw new Error(result.error || 'The TIFF image could not be converted.');
+          }
+          imageData = await readAsDataUrl(await response.blob());
+        } else {
+          imageData = await readAsDataUrl(file);
+        }
+
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = () => reject(new Error('The selected file could not be decoded as an image.'));
+          img.src = imageData;
+        });
+
+        state.image = img;
+        resetDatasets();
+        state.calibration = null;
+        state.calibrationClicks = [];
+        state.calibrationValues = null;
+        state.mode = 'calibrate';
+        state.zoom = 1;
+        state.panX = 0;
+        state.panY = 0;
+        digitizeBtn.disabled = true;
+        fileName.textContent = file.name;
+        updateZoomControls();
+        draw();
+        renderPoints();
+        updateStatus('Image loaded. Enter axis values, click Set axes, then click the axes intersection, an X-axis point, and a Y-axis point.');
+      } catch (error) {
+        updateStatus(error instanceof Error ? error.message : 'The selected image could not be loaded.');
+      } finally {
+        uploadInput.disabled = false;
+        uploadInput.value = '';
+      }
+    });
+
+    datasetSelect.addEventListener('change', () => {
+      state.activeDatasetId = Number(datasetSelect.value);
+      renderPoints();
+      draw();
+    });
+
+    datasetNameInput.addEventListener('input', () => {
+      const name = datasetNameInput.value.trim();
+      if (!name) return;
+      activeDataset().name = name;
+      renderPoints();
+    });
+
+    document.getElementById('addDatasetBtn').addEventListener('click', () => {
+      const id = state.nextDatasetId++;
+      const dataset = {
+        id,
+        name: `Dataset ${id}`,
+        color: datasetColor(id),
+        points: [],
+      };
+      state.datasets.push(dataset);
+      state.activeDatasetId = id;
+      renderPoints();
+      draw();
+      updateStatus(`${dataset.name} added. Digitize points for this dataset.`);
+    });
+
+    document.getElementById('removeDatasetBtn').addEventListener('click', () => {
+      if (state.datasets.length <= 1) return;
+      const removed = activeDataset();
+      state.datasets = state.datasets.filter((dataset) => dataset.id !== removed.id);
+      state.activeDatasetId = state.datasets[0].id;
+      renderPoints();
+      draw();
+      updateStatus(`${removed.name} deleted.`);
+    });
+
+    ['xAxisLabel', 'yAxisLabel'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', renderPoints);
+    });
+
+    [['xAxisScale', 'originXValue'], ['yAxisScale', 'originYValue']].forEach(([scaleId, valueId]) => {
+      document.getElementById(scaleId).addEventListener('change', (event) => {
+        const scale = event.target.value;
+        const valueInput = document.getElementById(valueId);
+        if (scale === 'log' && Number(valueInput.value) <= 0) {
+          valueInput.value = '1';
+        }
+        state.calibration = null;
+        state.calibrationClicks = [];
+        state.calibrationValues = null;
+        state.mode = 'calibrate';
+        digitizeBtn.disabled = true;
+        state.datasets.forEach((dataset) => {
+          dataset.points = [];
+        });
+        renderPoints();
+        draw();
+        updateStatus('Axis scale changed; existing points cleared. Set axes again; logarithmic calibration values must be positive.');
+      });
+    });
+
+    document.getElementById('calibrateBtn').addEventListener('click', () => {
+      const values = {
+        originX: Number(document.getElementById('originXValue').value),
+        originY: Number(document.getElementById('originYValue').value),
+        xAxis: Number(document.getElementById('xAxisValue').value),
+        yAxis: Number(document.getElementById('yAxisValue').value),
+      };
+
+      if (!Object.values(values).every(Number.isFinite)) {
+        updateStatus('Enter valid numbers for the origin and axis reference values.');
+        return;
+      }
+      if (values.xAxis === values.originX || values.yAxis === values.originY) {
+        updateStatus('Each axis reference value must differ from its value at the intersection.');
+        return;
+      }
+      const xScale = document.getElementById('xAxisScale').value;
+      const yScale = document.getElementById('yAxisScale').value;
+      if (xScale === 'log' && (values.originX <= 0 || values.xAxis <= 0)) {
+        updateStatus('Both X calibration values must be positive for a logarithmic X-axis.');
+        return;
+      }
+      if (yScale === 'log' && (values.originY <= 0 || values.yAxis <= 0)) {
+        updateStatus('Both Y calibration values must be positive for a logarithmic Y-axis.');
+        return;
+      }
+      if (!state.image) {
+        updateStatus('Upload a chart image before setting the axes.');
+        return;
+      }
+
+      state.calibration = null;
+      state.calibrationClicks = [];
+      state.calibrationValues = { ...values, xScale, yScale };
+      state.datasets.forEach((dataset) => {
+        dataset.points = [];
+      });
+      state.mode = 'calibrate';
+      digitizeBtn.disabled = true;
+      renderPoints();
+      draw();
+      updateStatus('Click the axes intersection on the image.');
+    });
+
+    digitizeBtn.addEventListener('click', () => {
+      if (!state.calibration) {
+        updateStatus('Set the axes intersection and both axis reference points before digitizing.');
+        return;
+      }
+      state.mode = 'digitize';
+      updateStatus('Digitizing mode enabled. Click each data point on the image; rotated chart axes are accounted for by calibration.');
+    });
+
+    document.getElementById('undoPointBtn').addEventListener('click', () => {
+      const dataset = activeDataset();
+      const removed = dataset.points.pop();
+      if (!removed) return;
+      renderPoints();
+      draw();
+      updateStatus(`Undid the last point in ${dataset.name}.`);
+    });
+
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      activeDataset().points = [];
+      renderPoints();
+      draw();
+      updateStatus(`${activeDataset().name} points cleared.`);
+    });
+
+    canvas.addEventListener('click', (event) => {
+      if (panGesture.suppressClick) {
+        panGesture.suppressClick = false;
+        return;
+      }
+      if (!state.image) {
+        updateStatus('Upload a chart image first.');
+        return;
+      }
+
+      const canvasPosition = canvasPoint(event);
+      if (!isInsideImage(canvasPosition)) {
+        updateStatus('Click inside the uploaded image.');
+        return;
+      }
+      const point = canvasToImagePoint(canvasPosition);
+
+      if (state.mode === 'calibrate') {
+        if (!state.calibrationValues) {
+          updateStatus('Enter axis values and click Set axes before choosing calibration points.');
+          return;
+        }
+        state.calibrationClicks.push(point);
+        if (state.calibrationClicks.length === 1) {
+          updateStatus('Axis intersection set. Click the X-axis point with the reference X value.');
+          draw();
+          return;
+        }
+        if (state.calibrationClicks.length === 2) {
+          const [origin, xAxis] = state.calibrationClicks;
+          if (Math.hypot(xAxis.x - origin.x, xAxis.y - origin.y) < 1) {
+            state.calibrationClicks.pop();
+            updateStatus('Choose an X-axis point different from the intersection.');
+            return;
+          }
+          updateStatus('X-axis point set. Click a point on the Y-axis with the reference Y value.');
+          draw();
+          return;
+        }
+
+        const [origin, xAxis, yAxis] = state.calibrationClicks;
+        const determinant =
+          (xAxis.x - origin.x) * (yAxis.y - origin.y) -
+          (yAxis.x - origin.x) * (xAxis.y - origin.y);
+        if (Math.abs(determinant) < 1) {
+          state.calibrationClicks.pop();
+          updateStatus('The axis points must form a clear angle. Click a Y-axis point not on the X-axis line.');
+          draw();
+          return;
+        }
+
+        state.calibration = {
+          origin,
+          xAxis,
+          yAxis,
+          originX: state.calibrationValues.originX,
+          originY: state.calibrationValues.originY,
+          xAxisValue: state.calibrationValues.xAxis,
+          yAxisValue: state.calibrationValues.yAxis,
+          xScale: state.calibrationValues.xScale,
+          yScale: state.calibrationValues.yScale,
+        };
+        state.mode = 'digitize';
+        digitizeBtn.disabled = false;
+        updateStatus('Axes calibrated. Click each data point on the image to capture its coordinates.');
+        draw();
+        return;
+      }
+
+      const chartPoint = pointToChartValue(point.x, point.y);
+      if (
+        !Number.isFinite(chartPoint.x) ||
+        !Number.isFinite(chartPoint.y) ||
+        (state.calibration.xScale === 'log' && chartPoint.x <= 0) ||
+        (state.calibration.yScale === 'log' && chartPoint.y <= 0)
+      ) {
+        updateStatus('That point is outside the representable range of the calibrated axes.');
+        return;
+      }
+      activeDataset().points.push({
+        px: point.x,
+        py: point.y,
+        chartX: chartPoint.x,
+        chartY: chartPoint.y,
+      });
+      renderPoints();
+      draw();
+      updateStatus(`${activeDataset().name}: point added at ${formatCoordinate(chartPoint.x)}, ${formatCoordinate(chartPoint.y)}.`);
+    });
+
+    function setup() {
+      updateZoomControls();
+      draw();
+      renderPoints();
+    }
+
+    window.addEventListener('resize', drawPlot);
+    setup();
+  </script>
+</body>
+</html>
